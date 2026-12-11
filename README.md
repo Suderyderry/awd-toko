@@ -19,6 +19,12 @@ Masuk memakai **nomor HP + kata sandi** (akun Supabase dibuat dari nomor HP: `08
 SEMENTARA (uji coba): nomor HP bebas + kata sandi `123456` langsung masuk, akun dibuat otomatis. Untuk produksi ubah
 `TEMP_PW` di `www/index.html` menjadi `''` (kosong) dan atur ulang kata sandi akun uji.
 
+## Nada dering pesanan masuk
+Nada dering: `www/ringtone.mp3` (30 detik). Aplikasi terbuka: nada diputar berulang sampai pesanan diterima/ditolak (maks. 60 detik).
+Aplikasi di latar: notifikasi HP dengan nada yang sama (channel `order_masuk_v2`, file disalin ke `res/raw` oleh workflow).
+Mengganti nada: ganti `www/ringtone.mp3` (disarankan MP3 maks. 30 detik), commit, lalu build ulang.
+Catatan: saat aplikasi ditutup penuh, notifikasi baru muncul setelah ada layanan push (Firebase).
+
 ## Langkah
 1. Supabase > SQL Editor: jalankan `supabase/1_bersihkan_database.sql` (jika mengulang) lalu `supabase/2_pasang_database.sql`.
 2. Supabase > Authentication > Providers > Email: Allow new users to sign up = ON, Confirm email = OFF.

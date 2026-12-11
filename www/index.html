@@ -50,7 +50,7 @@ const toast=m=>{const o=document.getElementById('tt');if(o)o.remove();const e=do
 function saveSes(j){try{if(j&&j.refresh_token)localStorage.setItem('awd_toko_ses',JSON.stringify({rt:j.refresh_token}))}catch(e){}}
 function clearSes(){try{localStorage.removeItem('awd_toko_ses')}catch(e){}}
 async function refreshTK(){let x=null;try{x=JSON.parse(localStorage.getItem('awd_toko_ses')||'null')}catch(e){}if(!x||!x.rt)return false;try{const j=await auth('token?grant_type=refresh_token',{refresh_token:x.rt});TK=j.access_token;saveSes(j);return true}catch(e){return false}}
-async function rpc(fn,b,_r){const so=b&&fn.startsWith('awd_mitra_'),r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+(TK||CFG.key),'Content-Type':'application/json',...(so?{Prefer:'params=single-object'}:{})},body:JSON.stringify(b||{})});if(r.status===401&&!_r&&await refreshTK())return rpc(fn,b,1);const j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.message||'Gagal terhubung');return j}
+async function rpc(fn,b,_r){/* fungsi awd_mitra_* menerima satu parameter bernama a (jsonb): kirim sebagai {a:{...}} agar cocok dengan nama parameter */const so=b&&fn.startsWith('awd_mitra_'),r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+(TK||CFG.key),'Content-Type':'application/json'},body:JSON.stringify(so?{a:b}:(b||{}))});if(r.status===401&&!_r&&await refreshTK())return rpc(fn,b,1);const j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.message||'Gagal terhubung');return j}
 async function auth(p,b){const r=await fetch(CFG.url+'/auth/v1/'+p,{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.msg||j.error_description||'Autentikasi gagal');return j}
 const OD=(id,c,s,it,x)=>{const sub=it.reduce((a,i)=>a+i.h*i.q,0);return Object.assign({id,c,s,items:it,sub,fee:8000,sf:1500,p:sub+9500,at:'2026-11-08T09:12',hp:'0812-3456-7890',adr:{alamat:'Jl. Merdeka No. 5, Arjawinangun, Cirebon',lat:-6.7118,lng:108.4262},note:'',pay:'cod',d:''},x||{})};
 const DM={toko:null,produk:[{id:'P1',k:'Makanan',kd:'FOOD-001',n:'Nasi Jamblang Komplit',h:28000,st:20,d:'Nasi jamblang dengan lauk pilihan.',img:IM('🍛','#fde68a'),dc:1,dt:'%',dv:10,dm:2,on:1},{id:'P3',k:'Camilan',kd:'FOOD-003',n:'Kerupuk Melarat',h:3000,st:0,hb:1,st0:15,d:'Kerupuk khas Cirebon.',img:IM('🥠','#fecaca'),dc:0,on:1},{id:'P2',k:'Minuman',kd:'FOOD-002',n:'Es Teh Manis Jumbo',h:5000,st:50,d:'',img:IM('🧋','#bae6fd'),dc:0,on:1}],pesanan:[OD('ORD-2401','Budi Kurniawan','Baru',[{n:'Nasi Jamblang Komplit',q:2,h:25200},{n:'Es Teh Manis Jumbo',q:1,h:5000}],{note:'Sambal dipisah ya'}),
@@ -76,14 +76,14 @@ async function boot(t){try{S.toko=await call('awd_mitra_profil');if(!S.toko){S.n
 /* ===== Notifikasi pesanan masuk: lonceng + dering + getar ===== */
 let AC=null,RT=null,RS=null,PI=null,SI2=null,CI=null,SIG='';
 function logout(){TK=null;S.user=null;S.nopro=false;S.hp='';S.auth='login';S.cc=null;S.ct=null;clearSes();clearInterval(PI);clearInterval(SI2);clearInterval(CI);PI=null;stopRing();R()}
-function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}try{if(!RTN.__p){RTN.__p=1;RTN.muted=true;const q=RTN.play();if(q&&q.then)q.then(()=>{RTN.pause();RTN.currentTime=0;RTN.muted=false}).catch(()=>{RTN.muted=false})}}catch(e){}}
 document.addEventListener('pointerdown',unlock);
 function beep(){if(!AC||!S.snd)return;const t=AC.currentTime;[440,480].forEach(f=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.05);g.gain.setValueAtTime(.35,t+.9);g.gain.exponentialRampToValueAtTime(.0001,t+1);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+1.05)})}
 const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 let NAT=false;const LN=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LocalNotifications;
-async function nat(o){const p=LN();if(!p)return false;try{await p.requestPermissions();await p.schedule({notifications:[{id:Math.floor(Math.random()*2e9),title:'Pesanan masuk!',body:o.id+' - '+o.c+' - '+rp(o.p)}]});return true}catch(e){return false}}
-function ring(o){S.ring=o;NAT=false;nat(o).then(k=>{NAT=k;if(!k)beep()});vib([600,300,600]);clearInterval(RT);clearTimeout(RS);RT=setInterval(()=>{if(!NAT)beep();vib([600,300,600])},2500);RS=setTimeout(stopRing,60000);R()}
-function stopRing(){clearInterval(RT);clearTimeout(RS);S.ring=null;vib(0);R()}
+async function nat(o){const p=LN();if(!p)return false;try{await p.requestPermissions();await chanOrder();await p.schedule({notifications:[{id:Math.floor(Math.random()*2e9),title:'Pesanan masuk!',body:o.id+' - '+o.c+' - '+rp(o.p),channelId:CH_ORDER,sound:'ringtone.mp3'}]});return true}catch(e){return false}}
+function ring(o){S.ring=o;NAT=false;if(document.hidden){nat(o).then(k=>{NAT=k;if(!k)playRT()})}else playRT();vib([600,300,600]);clearInterval(RT);clearTimeout(RS);RT=setInterval(()=>{vib([600,300,600])},2500);RS=setTimeout(stopRing,60000);R()}
+function stopRing(){clearInterval(RT);clearTimeout(RS);S.ring=null;stopRT();vib(0);R()}
 function lihat(){stopRing();S.sub=null;S.tab='akt';R()}
 function chk(l,first){const n=l.filter(o=>o.s==='Baru'&&!S.seen.has(o.id));l.forEach(o=>S.seen.add(o.id));if(!first&&n.length)ring(n[0])}
 async function poll(){if(!S.user)return;try{const l=await call('awd_mitra_pesanan')||[];const g0=JSON.stringify(l.map(o=>o.id+o.s));if(g0!==SIG){try{S.stat=await call('awd_mitra_statistik')}catch(e){}}S.pesanan=l;driverScan(l);const g=JSON.stringify(l.map(o=>o.id+o.s));const nw=l.some(o=>o.s==='Baru'&&!S.seen.has(o.id));chk(l,false);const a=document.activeElement;if(!nw&&g!==SIG&&!S.sub&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))R();SIG=g}catch(e){}}
@@ -268,6 +268,15 @@ async function driverScan(l){if(!live())return;for(const o of l){if(!['Diproses'
  try{const r=await call('awd_mitra_lacak',{id:o.id}),d=(r&&r.driver)||{};const baru=!S.drv[o.id];S.drv[o.id]={...d,nama:d.nama||o.d,o:o.id};if(baru){beep();toast('🛵 Driver ditemukan: '+(d.nama||o.d))}if(S.sub==='notif'&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))R()}catch(e){}}}
 const drvCards=()=>{const l=S.pesanan.filter(o=>S.drv[o.id]&&['Diproses','Diantar'].includes(o.s));return l.map(o=>{const d=S.drv[o.id];return `<div class="card r"><div class="img" style="width:56px;height:56px;border-radius:50%;overflow:hidden">${d.foto_path?`<img class="img" style="width:56px;height:56px;object-fit:cover" src="${E(fotoUrlT(d.foto_path))}">`:'👨'}</div><div class="f"><b>${E(d.nama)}</b><div class="m">${E([d.kendaraan,d.plat].filter(Boolean).join(' · ')||'Driver AWD')}</div><div class="m">Pesanan ${E(o.id)} · ${E(o.s)}</div></div></div>`}).join('')||'<div class="card m">Driver akan muncul di sini setelah pesanan Anda terima dan ada driver yang mengambilnya.</div>'};
 function bantuanT(){const b=BNT||{},wa=String(b.wa||'').replace(/\D/g,'').replace(/^0/,'62');const h=`<div class="card"><b>❓ Bantuan</b>${wa?`<p><a class="btn b" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/${wa}" target="_blank" rel="noopener">💬 Hubungi via WhatsApp</a></p>`:''}${b.email?`<div class="m">Email: ${E(b.email)}</div>`:''}${b.jam?`<div class="m">Jam layanan: ${E(b.jam)}</div>`:''}${(b.faq||[]).map(f=>`<details style="margin:8px 0"><summary><b>${E(f.q)}</b></summary><div class="m">${E(f.a)}</div></details>`).join('')}</div>`;S.sub='bantuan';S.bh=h;R()}
+
+/* ===== Nada dering pesanan masuk: ringtone.mp3 (30 detik) ===== */
+const RTN=new Audio('ringtone.mp3');RTN.loop=true;RTN.preload='auto';
+const playRT=()=>{if(!S.snd)return;try{RTN.currentTime=0;const p=RTN.play();if(p&&p.catch)p.catch(()=>beep())}catch(e){beep()}};
+const stopRT=()=>{try{RTN.pause();RTN.currentTime=0}catch(e){}};
+const CH_ORDER='order_masuk_v2';
+async function chanOrder(){const p=LN();if(!p||!p.createChannel)return;try{await p.createChannel({id:CH_ORDER,name:'Pesanan masuk',description:'Nada dering pesanan baru',importance:5,visibility:1,vibration:true,sound:'ringtone.mp3'})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.ring)playRT()});
+setTimeout(chanOrder,0);
 applyCF();R();loadCF().then(R);
 
 /* ===== Peta lokasi (tile OpenStreetMap, tanpa pustaka tambahan) ===== */
